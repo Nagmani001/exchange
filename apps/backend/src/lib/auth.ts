@@ -6,16 +6,20 @@ import { prisma } from "@repo/database/client";
 import { sendEmail } from "@repo/email/email";
 import { createAuthMiddleware } from "better-auth/api";
 
+const cookieDomain = process.env.AUTH_COOKIE_DOMAIN;
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
-  advanced: {
-    crossSubDomainCookies: {
-      enabled: true,
-      domain: ".nagmani.site",
+  ...(cookieDomain && {
+    advanced: {
+      crossSubDomainCookies: {
+        enabled: true,
+        domain: cookieDomain,
+      },
     },
-  },
+  }),
   trustedOrigins: [
     process.env.FRONTEND_URL_DEPLOYED!,
     "http://localhost:3000",
