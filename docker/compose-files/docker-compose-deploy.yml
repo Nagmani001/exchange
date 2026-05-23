@@ -124,6 +124,7 @@ services:
       args:
         NEXT_PUBLIC_EXCHANGE_API_URL: https://api.exchange.nagmani.site/api/v1
         NEXT_PUBLIC_EXCHANGE_WS_URL: wss://ws.exchange.nagmani.site
+        NEXT_PUBLIC_BACKEND_URL: https://api.exchange.nagmani.site 
 
 volumes:
   pgdata:
