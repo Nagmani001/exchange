@@ -122,9 +122,9 @@ services:
       context: ../..
       dockerfile: docker/web/Dockerfile
       args:
-        NEXT_PUBLIC_EXCHANGE_API_URL: https://api.exchange.nagmani.site/api/v1
-        NEXT_PUBLIC_EXCHANGE_WS_URL: wss://ws.exchange.nagmani.site
-        NEXT_PUBLIC_BACKEND_URL: https://api.exchange.nagmani.site 
+        NEXT_PUBLIC_EXCHANGE_API_URL: https://api.cex.nagmani.site/api/v1
+        NEXT_PUBLIC_EXCHANGE_WS_URL: wss://ws.cex.nagmani.site
+        NEXT_PUBLIC_BACKEND_URL: https://api.cex.nagmani.site 
 
 volumes:
   pgdata:
