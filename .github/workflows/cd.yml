@@ -53,6 +53,7 @@ jobs:
               - 'packages/ui/**'
               - 'packages/common/**'
               - 'docker/web/**'
+              - 'docker/compose-files/docker-compose-deploy.yml'
 
   build-backend:
     needs: changes

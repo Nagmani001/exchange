@@ -126,6 +126,7 @@ services:
         NEXT_PUBLIC_EXCHANGE_WS_URL: wss://ws.cex.nagmani.site
         NEXT_PUBLIC_BACKEND_URL: https://api.cex.nagmani.site 
 
+
 volumes:
   pgdata:
   redis-data:
