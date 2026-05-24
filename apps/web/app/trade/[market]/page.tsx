@@ -5,7 +5,7 @@ import { MarketBar } from "@/app/components/MarketBar";
 import { SwapUI } from "@/app/components/SwapUI";
 import { TradeView } from "@/app/components/TradeView";
 import { Depth } from "@/app/components/depth/Depth";
-import { BottomDashboardMock } from "@/app/components/BottomDashboardMock";
+import { BottomDashboard } from "@/app/components/BottomDashboard";
 import { authClient } from "@/lib/auth";
 import { Button } from "@repo/ui/components/button";
 
@@ -59,7 +59,7 @@ export default function Page() {
             <Depth market={m} />
           </div>
         </div>
-        <BottomDashboardMock />
+        <BottomDashboard />
       </div>
       <div className="relative flex min-h-0 shrink-0 bg-[#090d14]">
         <div className="sticky top-0 flex h-screen w-[320px] shrink-0 flex-col border-l border-[#1a2232] bg-[#090d14]">

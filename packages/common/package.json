@@ -24,6 +24,7 @@
     "./dbMessages": "./src/dbMessages.ts",
     "./wsMessages": "./src/wsMessages.ts",
     "./consts": "./src/consts.ts",
+    "./assets": "./src/assets.ts",
     "./orderbook": "./src/orderbook.ts"
   }
 }

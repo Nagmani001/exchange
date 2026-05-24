@@ -7,13 +7,17 @@ const SNAPSHOT_PATH = path.join(SNAPSHOT_DIR, "snapshot.json");
 import {
   BASE_CURRENCY,
   CANCEL_ORDER,
+  CLAIM_BALANCE,
   CREATE_ORDER,
+  GET_BALANCES,
   GET_DEPTH,
   GET_OPEN_ORDERS,
   ON_RAMP,
   ORDER_UPDATE,
   TRADE_ADDED,
 } from "@repo/common/consts";
+import type { BalancesPayload } from "@repo/common/engineMessages";
+import { SIGNUP_BONUS_USDC } from "@repo/common/assets";
 import { prisma } from "@repo/database/client";
 import { RedisManager } from "../redisManager";
 import { MessageToEngine } from "@repo/common/engineMessages";
@@ -196,7 +200,42 @@ export class Engine {
         break;
 
       case ON_RAMP:
-        this.onRamp(message.data.userId, Number(message.data.amount));
+        this.claimBalance(
+          message.data.userId,
+          BASE_CURRENCY,
+          Number(message.data.amount),
+        );
+        RedisManager.getInstance().sendToApi(clientId, {
+          type: "BALANCES",
+          payload: this.getBalancesPayload(message.data.userId),
+        });
+        break;
+
+      case GET_BALANCES:
+        RedisManager.getInstance().sendToApi(clientId, {
+          type: "BALANCES",
+          payload: this.getBalancesPayload(message.data.userId),
+        });
+        break;
+
+      case CLAIM_BALANCE:
+        try {
+          this.claimBalance(
+            message.data.userId,
+            message.data.asset,
+            Number(message.data.amount),
+          );
+          RedisManager.getInstance().sendToApi(clientId, {
+            type: "BALANCES",
+            payload: this.getBalancesPayload(message.data.userId),
+          });
+        } catch (e) {
+          console.log(e);
+          RedisManager.getInstance().sendToApi(clientId, {
+            type: "BALANCES",
+            payload: { balances: [] },
+          });
+        }
         break;
 
       case GET_DEPTH:
@@ -447,9 +486,30 @@ export class Engine {
     }
   }
 
+  getBalancesPayload(userId: string): BalancesPayload {
+    const userBalance = this.balances.get(userId) ?? {};
+    const balances = Object.entries(userBalance).map(([asset, b]) => ({
+      asset,
+      available: b.available.toString(),
+      locked: b.locked.toString(),
+    }));
+    return { balances };
+  }
+
+  grantSignupBalance(userId: string) {
+    this.claimBalance(userId, BASE_CURRENCY, SIGNUP_BONUS_USDC);
+  }
+
+  claimBalance(userId: string, asset: string, amount: number) {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error("Amount must be positive");
+    }
+    this.ensureBalance(userId, asset);
+    this.balances.get(userId)![asset]!.available += amount;
+  }
+
   onRamp(userId: string, amount: number) {
-    this.ensureBalance(userId, BASE_CURRENCY);
-    this.balances.get(userId)![BASE_CURRENCY]!.available += amount;
+    this.claimBalance(userId, BASE_CURRENCY, amount);
   }
 
   setBaseBalances() {

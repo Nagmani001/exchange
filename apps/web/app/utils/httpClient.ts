@@ -70,6 +70,40 @@ export async function getMarketDataKlines(
   return response.data;
 }
 
+export type BalanceEntry = {
+  asset: string;
+  available: string;
+  locked: string;
+};
+
+export type BalancesResponse = {
+  balances: BalanceEntry[];
+};
+
+const authFetch = { withCredentials: true as const };
+
+export async function getBalances(): Promise<BalancesResponse> {
+  const response = await axios.get(`${BASE_URL}/balances`, authFetch);
+  return response.data;
+}
+
+export async function getBalanceAssets(): Promise<{ assets: string[] }> {
+  const response = await axios.get(`${BASE_URL}/balances/assets`, authFetch);
+  return response.data;
+}
+
+export async function claimBalance(
+  asset: string,
+  amount: number,
+): Promise<BalancesResponse> {
+  const response = await axios.post(
+    `${BASE_URL}/balances/claim`,
+    { asset, amount },
+    authFetch,
+  );
+  return response.data;
+}
+
 export async function createOrder(payload: {
   market: string;
   price: string;

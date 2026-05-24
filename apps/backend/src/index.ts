@@ -11,6 +11,7 @@ import { prisma } from "@repo/database/client";
 import { timeScaleClient } from "./timescaleClient";
 import { RedisManager } from "./redisManager";
 import { orderRouter } from "./router/orderRouter";
+import { balanceRouter } from "./router/balanceRouter";
 import { depthRouter } from "./router/depthRouter";
 import { tradesRouter } from "./router/tradesRouter";
 import { klineRouter } from "./router/klineRouter";
@@ -57,6 +58,7 @@ app.get("/error", (req: Request, res: Response) => {
 });
 
 app.use("/api/v1/order", orderRouter);
+app.use("/api/v1/balances", authMiddleware, balanceRouter);
 app.use("/api/v1/depth", depthRouter);
 app.use("/api/v1/trades", tradesRouter);
 app.use("/api/v1/klines", klineRouter);

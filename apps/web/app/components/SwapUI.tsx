@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth";
-import { createOrder } from "../utils/httpClient";
+import { BASE_CURRENCY } from "@repo/common/consts";
+import { createOrder, getBalances } from "../utils/httpClient";
 
 export function SwapUI({ market }: { market: string }) {
   const { data: session, isPending } = authClient.useSession();
@@ -12,8 +13,22 @@ export function SwapUI({ market }: { market: string }) {
   const [quantity, setQuantity] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [usdcAvailable, setUsdcAvailable] = useState<number | null>(null);
 
   const isAuthed = !!session?.user;
+
+  useEffect(() => {
+    if (!session?.user) {
+      setUsdcAvailable(null);
+      return;
+    }
+    getBalances()
+      .then((data) => {
+        const usdc = data.balances.find((b) => b.asset === BASE_CURRENCY);
+        setUsdcAvailable(Number(usdc?.available ?? 0));
+      })
+      .catch(() => setUsdcAvailable(null));
+  }, [session?.user, submitting]);
 
   async function placeOrder() {
     if (!session?.user) return;
@@ -52,7 +67,11 @@ export function SwapUI({ market }: { market: string }) {
           <div className="mb-3 flex items-center justify-between text-[12px]">
             <p className="text-[#8ea0ba]">Available Balance</p>
             <p className="font-semibold text-[#e6edf7]">
-              {isAuthed ? "36.94 USDC" : "—"}
+              {isAuthed && usdcAvailable !== null
+                ? `${usdcAvailable.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${BASE_CURRENCY}`
+                : isAuthed
+                  ? "…"
+                  : "—"}
             </p>
           </div>
 

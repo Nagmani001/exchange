@@ -5,6 +5,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma } from "@repo/database/client";
 import { sendEmail } from "@repo/email/email";
 import { createAuthMiddleware } from "better-auth/api";
+import { grantSignupBalance } from "./grantSignupBalance";
 
 const cookieDomain = process.env.AUTH_COOKIE_DOMAIN;
 
@@ -28,6 +29,19 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          try {
+            await grantSignupBalance(user.id);
+          } catch (e) {
+            console.error("Failed to grant signup balance for", user.id, e);
+          }
+        },
+      },
+    },
   },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {

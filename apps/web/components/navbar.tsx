@@ -37,6 +37,12 @@ export function Navbar() {
           >
             Trade
           </Link>
+          <Link
+            href="/claim"
+            className="text-sm text-[#7f90a9] hover:text-[#dce4ef]"
+          >
+            Claim
+          </Link>
         </div>
         <nav className="flex items-center gap-2">
           <UserMenu />

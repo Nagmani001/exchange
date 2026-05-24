@@ -1,10 +1,22 @@
 import {
   CANCEL_ORDER,
+  CLAIM_BALANCE,
   CREATE_ORDER,
+  GET_BALANCES,
   GET_DEPTH,
   GET_OPEN_ORDERS,
   ON_RAMP,
 } from "./consts";
+
+export type BalanceEntry = {
+  asset: string;
+  available: string;
+  locked: string;
+};
+
+export type BalancesPayload = {
+  balances: BalanceEntry[];
+};
 
 export type MessageToEngine =
   | {
@@ -43,6 +55,21 @@ export type MessageToEngine =
       data: {
         userId: string;
         market: string;
+      };
+    }
+  | {
+      type: typeof GET_BALANCES;
+      data: {
+        userId: string;
+      };
+    }
+  | {
+      type: typeof CLAIM_BALANCE;
+      data: {
+        userId: string;
+        asset: string;
+        amount: string;
+        txnId: string;
       };
     };
 
@@ -85,4 +112,8 @@ export type MessageFromEngine =
         side: "buy" | "sell";
         userId: string;
       }[];
+    }
+  | {
+      type: "BALANCES";
+      payload: BalancesPayload;
     };
