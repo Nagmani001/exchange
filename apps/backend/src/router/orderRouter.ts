@@ -12,11 +12,9 @@ orderRouter.post("/", async (req: Request, res: Response) => {
   const { market, price, quantity, side, userId } = req.body;
 
   if (!market || !price || !quantity || !side || !userId) {
-    return res
-      .status(400)
-      .json({
-        message: "market, price, quantity, side, and userId are required",
-      });
+    return res.status(400).json({
+      message: "market, price, quantity, side, and userId are required",
+    });
   }
 
   if (side !== "buy" && side !== "sell") {

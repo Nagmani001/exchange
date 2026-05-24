@@ -2,13 +2,13 @@ ARG NODE_VERSION=24.13.1
 FROM node:${NODE_VERSION}-alpine AS base
 
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
+ENV PATH="/pnpm/bin:$PNPM_HOME:$PATH"
 RUN corepack enable
 
 FROM base AS prepare
 WORKDIR /app
-# since corepack will use the latest pnpm but our package.json has : "packageManager": "pnpm@9.0.0",
-COPY package.json .
+COPY package.json pnpm-lock.yaml ./
+RUN corepack prepare $(node -p "require('./package.json').packageManager") --activate
 RUN pnpm add -g turbo
 COPY . .
 RUN turbo prune web --docker

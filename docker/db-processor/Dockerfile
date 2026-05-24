@@ -2,11 +2,13 @@ ARG NODE_VERSION=24.13.1
 FROM node:${NODE_VERSION}-slim AS base
 
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
+ENV PATH="/pnpm/bin:$PNPM_HOME:$PATH"
 RUN corepack enable
 
 FROM base AS prepare
 WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+RUN corepack prepare $(node -p "require('./package.json').packageManager") --activate
 RUN pnpm add -g turbo
 COPY . .
 RUN turbo prune db-processor --docker
