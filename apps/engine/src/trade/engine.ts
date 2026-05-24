@@ -121,7 +121,12 @@ export class Engine {
           console.log(e);
           RedisManager.getInstance().sendToApi(clientId, {
             type: "ORDER_CANCELLED",
-            payload: { orderId: "", executedQty: 0, remainingQty: 0 },
+            payload: {
+              orderId: "",
+              executedQty: 0,
+              remainingQty: 0,
+              error: e instanceof Error ? e.message : "Order failed",
+            },
           });
         }
         break;

@@ -104,15 +104,19 @@ export async function claimBalance(
   return response.data;
 }
 
+export type OrderPlacedResponse = {
+  orderId: string;
+  executedQty: number;
+  fills: { price: string; qty: number; tradeId: number }[];
+};
+
 export async function createOrder(payload: {
   market: string;
   price: string;
   quantity: string;
   side: "buy" | "sell";
   userId: string;
-}) {
-  const response = await axios.post(`${BASE_URL}/order`, payload, {
-    withCredentials: true,
-  });
+}): Promise<OrderPlacedResponse> {
+  const response = await axios.post(`${BASE_URL}/order`, payload, authFetch);
   return response.data;
 }

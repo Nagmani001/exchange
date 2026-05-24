@@ -100,6 +100,7 @@ export type MessageFromEngine =
         orderId: string;
         executedQty: number;
         remainingQty: number;
+        error?: string;
       };
     }
   | {

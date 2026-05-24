@@ -10,10 +10,32 @@ export const orderRouter: Router = Router();
 
 orderRouter.post("/", async (req: Request, res: Response) => {
   const { market, price, quantity, side, userId } = req.body;
+
+  if (!market || !price || !quantity || !side || !userId) {
+    return res
+      .status(400)
+      .json({
+        message: "market, price, quantity, side, and userId are required",
+      });
+  }
+
+  if (side !== "buy" && side !== "sell") {
+    return res.status(400).json({ message: "side must be buy or sell" });
+  }
+
   const response = await RedisManager.getInstance().sendAndAwait({
     type: CREATE_ORDER,
     data: { market, price, quantity, side, userId },
   });
+
+  if (response.type !== "ORDER_PLACED") {
+    const error =
+      response.type === "ORDER_CANCELLED" ? response.payload.error : undefined;
+    return res.status(400).json({
+      message: error ?? "Order rejected. Check your balance and try again.",
+    });
+  }
+
   res.json(response.payload);
 });
 

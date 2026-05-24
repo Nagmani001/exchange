@@ -1,50 +1,154 @@
 "use client";
+
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "@repo/ui/lib/toast";
 import { authClient } from "@/lib/auth";
-import { BASE_CURRENCY } from "@repo/common/consts";
-import { createOrder, getBalances } from "../utils/httpClient";
+import {
+  createOrder,
+  getBalances,
+  getDepth,
+  getTicker,
+  type BalanceEntry,
+} from "../utils/httpClient";
+import {
+  describeOrderResult,
+  extractApiErrorMessage,
+  fmtOrderPrice,
+  fmtOrderQty,
+  getAvailable,
+  parseMarket,
+  resolveMarketOrderPrice,
+  validateOrderInput,
+  type OrderSide,
+  type OrderType,
+} from "../utils/orderUtils";
 
 export function SwapUI({ market }: { market: string }) {
   const { data: session, isPending } = authClient.useSession();
-  const [activeTab, setActiveTab] = useState<"buy" | "sell">("buy");
-  const [type, setType] = useState<"limit" | "market">("limit");
+  const { baseAsset, quoteAsset } = parseMarket(market);
+
+  const [activeTab, setActiveTab] = useState<OrderSide>("buy");
+  const [type, setType] = useState<OrderType>("limit");
   const [price, setPrice] = useState("");
   const [quantity, setQuantity] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [usdcAvailable, setUsdcAvailable] = useState<number | null>(null);
+  const [balances, setBalances] = useState<BalanceEntry[]>([]);
+  const [lastPrice, setLastPrice] = useState<string | null>(null);
 
   const isAuthed = !!session?.user;
 
-  useEffect(() => {
-    if (!session?.user) {
-      setUsdcAvailable(null);
-      return;
+  const loadBalances = useCallback(async () => {
+    if (!session?.user) return;
+    try {
+      const data = await getBalances();
+      setBalances(data.balances);
+    } catch {
+      setBalances([]);
     }
-    getBalances()
-      .then((data) => {
-        const usdc = data.balances.find((b) => b.asset === BASE_CURRENCY);
-        setUsdcAvailable(Number(usdc?.available ?? 0));
-      })
-      .catch(() => setUsdcAvailable(null));
-  }, [session?.user, submitting]);
+  }, [session?.user]);
+
+  useEffect(() => {
+    loadBalances();
+  }, [loadBalances, submitting]);
+
+  useEffect(() => {
+    getTicker(market)
+      .then((t) => setLastPrice(t.lastPrice))
+      .catch(() => setLastPrice(null));
+  }, [market]);
+
+  const quoteAvailable = useMemo(
+    () => getAvailable(balances, quoteAsset),
+    [balances, quoteAsset],
+  );
+  const baseAvailable = useMemo(
+    () => getAvailable(balances, baseAsset),
+    [balances, baseAsset],
+  );
+
+  const displayBalance =
+    activeTab === "buy"
+      ? `${quoteAvailable.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${quoteAsset}`
+      : `${baseAvailable.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${baseAsset}`;
+
+  const notionalEstimate = useMemo(() => {
+    const qty = Number(quantity);
+    if (!Number.isFinite(qty) || qty <= 0) return null;
+    const px = type === "limit" ? Number(price) : Number(lastPrice);
+    if (!Number.isFinite(px) || px <= 0) return null;
+    return `≈ ${(qty * px).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${quoteAsset}`;
+  }, [quantity, price, type, lastPrice, quoteAsset]);
 
   async function placeOrder() {
     if (!session?.user) return;
-    setError(null);
+
+    const qty = Number(quantity);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      toast.error("Enter a valid quantity");
+      return;
+    }
+
+    let orderPrice = Number(price);
+    let executionPrice: number | undefined;
+
+    if (type === "market") {
+      try {
+        const depth = await getDepth(market);
+        executionPrice = resolveMarketOrderPrice(activeTab, depth, lastPrice);
+        orderPrice = executionPrice;
+      } catch (e) {
+        toast.error(
+          e instanceof Error ? e.message : "Could not fetch market price",
+        );
+        return;
+      }
+    } else if (!Number.isFinite(orderPrice) || orderPrice <= 0) {
+      toast.error("Enter a valid limit price");
+      return;
+    }
+
+    const validationError = validateOrderInput({
+      side: activeTab,
+      type,
+      price: String(orderPrice),
+      quantity,
+      balances,
+      market,
+      executionPrice,
+    });
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await createOrder({
+      const result = await createOrder({
         market,
-        price,
-        quantity,
+        price: fmtOrderPrice(orderPrice),
+        quantity: fmtOrderQty(qty),
         side: activeTab,
         userId: session.user.id,
       });
+
+      const message = describeOrderResult({
+        side: activeTab,
+        type,
+        market,
+        requestedQty: qty,
+        result,
+      });
+
+      toast.success(message);
+
       setQuantity("");
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? e?.message ?? "Order failed");
+      if (type === "market") {
+        setPrice("");
+      }
+      await loadBalances();
+    } catch (e) {
+      toast.error(extractApiErrorMessage(e));
     } finally {
       setSubmitting(false);
     }
@@ -67,23 +171,30 @@ export function SwapUI({ market }: { market: string }) {
           <div className="mb-3 flex items-center justify-between text-[12px]">
             <p className="text-[#8ea0ba]">Available Balance</p>
             <p className="font-semibold text-[#e6edf7]">
-              {isAuthed && usdcAvailable !== null
-                ? `${usdcAvailable.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${BASE_CURRENCY}`
-                : isAuthed
-                  ? "…"
-                  : "—"}
+              {isAuthed ? displayBalance : "—"}
             </p>
           </div>
 
           <div className="space-y-3">
             <Field
-              label="Price"
-              value={price}
+              label={type === "market" ? "Price (market)" : "Price"}
+              value={
+                type === "market"
+                  ? lastPrice
+                    ? `~${Number(lastPrice).toFixed(2)}`
+                    : "Best available"
+                  : price
+              }
               onChange={setPrice}
               disabled={type === "market" || !isAuthed}
+              hint={
+                type === "market"
+                  ? "Executes at best bid/ask on the book"
+                  : undefined
+              }
             />
             <Field
-              label="Quantity"
+              label={`Quantity (${baseAsset})`}
               value={quantity}
               onChange={setQuantity}
               disabled={!isAuthed}
@@ -91,10 +202,10 @@ export function SwapUI({ market }: { market: string }) {
           </div>
 
           <div className="mt-2 flex justify-end">
-            <p className="text-xs text-[#8ea0ba]">≈ 0.00 USDC</p>
+            <p className="text-xs text-[#8ea0ba]">
+              {notionalEstimate ?? `≈ 0.00 ${quoteAsset}`}
+            </p>
           </div>
-
-          {error && <p className="mt-2 text-xs text-[#e35d66]">{error}</p>}
 
           {isPending ? (
             <button
@@ -114,7 +225,15 @@ export function SwapUI({ market }: { market: string }) {
                   : "bg-[#e35d66] text-[#22070b] hover:bg-[#ed6b74]"
               }`}
             >
-              {submitting ? "Placing…" : activeTab === "buy" ? "Buy" : "Sell"}
+              {submitting
+                ? "Placing…"
+                : type === "market"
+                  ? activeTab === "buy"
+                    ? "Market buy"
+                    : "Market sell"
+                  : activeTab === "buy"
+                    ? "Buy"
+                    : "Sell"}
             </button>
           ) : (
             <Link
@@ -134,8 +253,8 @@ function LimitButton({
   type,
   setType,
 }: {
-  type: string;
-  setType: (t: "limit" | "market") => void;
+  type: OrderType;
+  setType: (t: OrderType) => void;
 }) {
   return (
     <button
@@ -155,8 +274,8 @@ function MarketButton({
   type,
   setType,
 }: {
-  type: string;
-  setType: (t: "limit" | "market") => void;
+  type: OrderType;
+  setType: (t: OrderType) => void;
 }) {
   return (
     <button
@@ -176,8 +295,8 @@ function BuyButton({
   activeTab,
   setActiveTab,
 }: {
-  activeTab: string;
-  setActiveTab: (t: "buy" | "sell") => void;
+  activeTab: OrderSide;
+  setActiveTab: (t: OrderSide) => void;
 }) {
   return (
     <button
@@ -197,8 +316,8 @@ function SellButton({
   activeTab,
   setActiveTab,
 }: {
-  activeTab: string;
-  setActiveTab: (t: "buy" | "sell") => void;
+  activeTab: OrderSide;
+  setActiveTab: (t: OrderSide) => void;
 }) {
   return (
     <button
@@ -219,11 +338,13 @@ function Field({
   value,
   onChange,
   disabled,
+  hint,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
+  hint?: string;
 }) {
   return (
     <div>
@@ -236,7 +357,9 @@ function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
+        readOnly={disabled && value.startsWith("~")}
       />
+      {hint && <p className="mt-1 text-[10px] text-[#72839e]">{hint}</p>}
     </div>
   );
 }
