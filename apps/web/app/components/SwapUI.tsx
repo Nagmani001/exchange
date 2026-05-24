@@ -63,7 +63,7 @@ export function SwapUI({ market }: { market: string }) {
     [balances, quoteAsset],
   );
   const baseAvailable = useMemo(
-    () => getAvailable(balances, baseAsset!),
+    () => getAvailable(balances, baseAsset),
     [balances, baseAsset],
   );
 

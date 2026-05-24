@@ -18,7 +18,9 @@ export type OrderPlacedResult = {
 };
 
 export function parseMarket(market: string) {
-  const [baseAsset, quoteAsset = BASE_CURRENCY] = market.split("_");
+  const parts = market.split("_");
+  const baseAsset = parts[0] ?? "";
+  const quoteAsset = parts[1] ?? BASE_CURRENCY;
   return { baseAsset, quoteAsset };
 }
 
