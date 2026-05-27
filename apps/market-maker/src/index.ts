@@ -3,15 +3,37 @@ import axios from "axios";
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3001";
 const USER_ID = process.env.MARKET_MAKER_USER_ID ?? "5";
 
-const TICK_MS = Number(process.env.TICK_MS ?? 1500);
-const REAL_PRICE_REFRESH_MS = 60_000;
+const TICK_MS = Number(process.env.TICK_MS ?? 450);
+const REAL_PRICE_REFRESH_MS = 15_000;
 const RAMP_WINDOW_MS = 60_000;
-const LADDER_LEVELS = 8;
+const LADDER_LEVELS = Number(process.env.LADDER_LEVELS ?? 10);
 const LADDER_SPREAD_BPS = 25;
+const LADDER_PER_LEVEL_MAX_BPS = Number(
+  process.env.LADDER_PER_LEVEL_MAX_BPS ?? 0.1,
+);
 const STALE_BPS = 60;
+const RANDOM_CANCEL_PROBABILITY = Number(
+  process.env.RANDOM_CANCEL_PROBABILITY ?? 0.05,
+);
 const TAKER_MAX_QTY = 0.5;
 const TAKER_MIN_QTY = 0.05;
 const MAKER_QTY = 1;
+const MARKET_TICK_OVERRIDES = process.env.MARKET_TICK_OVERRIDES;
+const PRICE_TICK_SIZE = Number(process.env.PRICE_TICK_SIZE ?? 0.01);
+
+// 2-minute Backpack depth.200ms sample (May 2026). Used as defaults.
+const OBSERVED_CADENCE_MS: Record<string, number> = {
+  BTC_USDC: 391,
+  ETH_USDC: 335,
+  SOL_USDC: 367,
+  XRP_USDC: 401,
+  BNB_USDC: 740,
+  DOGE_USDC: 514,
+  LINK_USDC: 1749,
+  ADA_USDC: 500,
+  AVAX_USDC: 500,
+  TON_USDC: 500,
+};
 
 interface Ticker {
   symbol: string;
@@ -123,6 +145,11 @@ function fmtQty(q: number) {
   return q.toFixed(3);
 }
 
+function quantizeToTick(price: number): number {
+  const ticks = Math.round(price / PRICE_TICK_SIZE);
+  return ticks * PRICE_TICK_SIZE;
+}
+
 async function placeOrder(
   market: string,
   side: "buy" | "sell",
@@ -182,6 +209,8 @@ async function tickMarket(market: string) {
   const { bid, ask } = bestBidAsk(depth);
   const localMid =
     bid !== null && ask !== null ? (bid + ask) / 2 : (bid ?? ask ?? target);
+  const ladderCenter =
+    bid !== null && ask !== null ? localMid : localMid * 0.7 + target * 0.3;
 
   const staleAbs = (target * STALE_BPS) / 10_000;
   const cancels: Promise<void>[] = [];
@@ -190,7 +219,7 @@ async function tickMarket(market: string) {
     const tooFar = Math.abs(p - target) > staleAbs;
     const wrongSide =
       (o.side === "buy" && p >= target) || (o.side === "sell" && p <= target);
-    if (tooFar || wrongSide || Math.random() < 0.15) {
+    if (tooFar || wrongSide || Math.random() < RANDOM_CANCEL_PROBABILITY) {
       cancels.push(cancelOrder(market, o.orderId));
     }
   }
@@ -220,11 +249,18 @@ async function tickMarket(market: string) {
 
   // refresh maker ladder around target
   const spread = (target * LADDER_SPREAD_BPS) / 10_000;
+  const rawStep = spread / LADDER_LEVELS;
+  const maxPerLevelStep = (ladderCenter * LADDER_PER_LEVEL_MAX_BPS) / 10_000;
+  const step = Math.max(
+    PRICE_TICK_SIZE,
+    Math.min(rawStep, Math.max(maxPerLevelStep, PRICE_TICK_SIZE)),
+  );
   for (let i = 1; i <= LADDER_LEVELS; i++) {
-    const jitter = 1 + (Math.random() - 0.5) * 0.3;
-    const offset = (spread * i * jitter) / LADDER_LEVELS;
-    const bidPrice = target - offset;
-    const askPrice = target + offset;
+    const perLevelJitter = 1 + (Math.random() - 0.5) * 0.08;
+    const offset = step * i * perLevelJitter;
+    const bidPrice = quantizeToTick(ladderCenter - offset);
+    const askPrice = quantizeToTick(ladderCenter + offset);
+    if (bidPrice <= 0 || askPrice <= 0 || bidPrice >= askPrice) continue;
     const qty = MAKER_QTY * (0.5 + Math.random());
     places.push(placeOrder(market, "buy", bidPrice, qty));
     places.push(placeOrder(market, "sell", askPrice, qty));
@@ -233,16 +269,46 @@ async function tickMarket(market: string) {
   await Promise.allSettled([...cancels, ...places]);
 }
 
-function startMarketLoop(market: string) {
+function parseTickOverrides(raw: string | undefined): Record<string, number> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, number> = {};
+    for (const [market, value] of Object.entries(parsed)) {
+      const ms = Number(value);
+      if (Number.isFinite(ms) && ms > 0) out[market] = ms;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function marketTickMs(
+  market: string,
+  overrides: Record<string, number>,
+  defaultMs: number,
+): number {
+  const fromOverride = overrides[market];
+  if (fromOverride) return fromOverride;
+  return OBSERVED_CADENCE_MS[market] ?? defaultMs;
+}
+
+function startMarketLoop(
+  market: string,
+  baseTickMs: number,
+  initialDelayMs = 0,
+) {
   const run = async () => {
     try {
       await tickMarket(market);
     } catch (err) {
       console.error(`tick ${market}:`, (err as Error).message);
     }
-    setTimeout(run, TICK_MS + Math.floor(Math.random() * 100));
+    const jitter = Math.floor(baseTickMs * 0.12 * Math.random());
+    setTimeout(run, baseTickMs + jitter);
   };
-  run();
+  setTimeout(run, initialDelayMs);
 }
 
 async function main() {
@@ -251,9 +317,14 @@ async function main() {
   setInterval(refreshRealPrices, REAL_PRICE_REFRESH_MS);
 
   const markets = Array.from(realPrices.keys());
+  const tickOverrides = parseTickOverrides(MARKET_TICK_OVERRIDES);
   console.log(`market-maker starting on ${markets.length} markets`);
-  for (const m of markets) {
-    startMarketLoop(m);
+  for (let i = 0; i < markets.length; i++) {
+    const market = markets[i]!;
+    const tickMs = marketTickMs(market, tickOverrides, TICK_MS);
+    const initialDelayMs = i * 40;
+    console.log(`loop ${market} every ~${tickMs}ms`);
+    startMarketLoop(market, tickMs, initialDelayMs);
   }
 }
 
