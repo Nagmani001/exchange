@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { cn } from "@repo/ui/lib/utils";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
 
 const BRAND_LOGO_URL =
@@ -46,7 +45,6 @@ export function Navbar() {
         </div>
         <nav className="flex items-center gap-2">
           <UserMenu />
-          <ThemeToggle />
         </nav>
       </div>
     </header>
