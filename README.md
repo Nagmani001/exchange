@@ -36,7 +36,7 @@ The frontend (`apps/web`) is Next.js. Every backend service is Rust, organised a
 
 ## Running locally
 
-Prerequisites: Node 18+, pnpm 9, a Rust toolchain (`rustup`), Docker.
+Prerequisites: pnpm 9, a Rust toolchain (`rustup`), Docker.
 
 ```bash
 pnpm install
