@@ -1,0 +1,69 @@
+[workspace]
+resolver = "2"
+members = [
+  "packages/common-rs",
+  "packages/database",
+  "packages/email",
+  "packages/queue",
+  "apps/backend",
+  "apps/engine",
+  "apps/db-processor",
+  "apps/market-maker",
+  "apps/websocket",
+  "apps/integration-test",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "ISC"
+publish = false
+
+[workspace.dependencies]
+common = { path = "packages/common-rs" }
+database = { path = "packages/database" }
+email = { path = "packages/email" }
+queue = { path = "packages/queue" }
+
+actix-cors = "0.7"
+actix-web = "4"
+anyhow = "1"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+dotenvy = "0.15"
+futures-util = "0.3"
+hex = "0.4"
+hmac = "0.12"
+indexmap = { version = "2", features = ["serde"] }
+percent-encoding = "2"
+unicode-normalization = "0.1"
+lettre = { version = "0.11", default-features = false, features = ["builder", "hostname", "smtp-transport", "tokio1", "tokio1-rustls-tls"] }
+rand = "0.8"
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+scrypt = { version = "0.11", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "chrono", "macros", "migrate"] }
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-tungstenite = "0.24"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev.package.scrypt]
+opt-level = 3
+[profile.dev.package.salsa20]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3

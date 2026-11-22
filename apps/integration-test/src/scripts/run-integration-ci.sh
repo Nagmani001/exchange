@@ -2,41 +2,44 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+COMPOSE_FILE="$PROJECT_ROOT/docker/compose-files/docker-compose-integration-test.yml"
 
-PORT=3001
+export PORT=3001
+export DATABASE_URL="postgresql://postgres:nagmani@localhost:5432/postgres"
+export REDIS_URL="redis://localhost:6379"
+export TIMESCALE_USER=exchange
+export TIMESCALE_HOST=localhost
+export TIMESCALE_DATABASE=exchange
+export TIMESCALE_PASSWORD=nagmani
+export TIMESCALE_PORT=5433
+export BETTER_AUTH_SECRET=integration-test-secret
+export BETTER_AUTH_URL="http://localhost:$PORT"
 
 function stop_services() {
   echo "🔴 - Stopping backend..."
-  kill $(lsof -t -i:$PORT)
+  kill $(lsof -t -i:$PORT) 2>/dev/null
 
   echo "🔴 - Taking down auxiliary services..."
-  docker compose -f "$PROJECT_ROOT/docker/compose-files/docker-compose-integration-test.yml" down
+  docker compose -f "$COMPOSE_FILE" down
 }
 
 trap stop_services EXIT INT TERM
 
-DATABASE_URL="postgresql://postgres:nagmani@localhost:5432/postgres"
-
 echo "Starting auxilary services"
-docker compose -f "$PROJECT_ROOT/docker/compose-files/docker-compose-integration-test.yml" up -d --wait
+docker compose -f "$COMPOSE_FILE" up -d --wait
 
 echo '🟡 - Waiting for database to be ready...'
-$PROJECT_ROOT/apps/integration-test/src/scripts/wait-for-it.sh localhost:5432 -- echo "database has started"
+"$SCRIPT_DIR/wait-for-it.sh" localhost:5432 -- echo "database has started"
 
-echo "Applying migration"
-cd $PROJECT_ROOT/packages/database && DATABASE_URL="postgresql://postgres:nagmani@localhost:5432/postgres" pnpm dlx prisma migrate dev --name init --schema "$PROJECT_ROOT/packages/database/prisma/schema.prisma"
+echo "Applying migrations"
+cd "$PROJECT_ROOT" && cargo run -q -p database --bin migrate || exit 1
 
-echo "Generate Client"
-cd $PROJECT_ROOT/packages/database && pnpm dlx prisma generate --schema "$PROJECT_ROOT/packages/database/prisma/schema.prisma"
-
-echo '🟡 - Starting backend server...'
-cd $PROJECT_ROOT/apps/backend && PORT=$PORT pnpm run dev:ci &
-BACKEND_PID=$!
-
-echo "backend pid $BACKEND_PID"
+echo '🟡 - Building and starting backend server...'
+cd "$PROJECT_ROOT" && cargo build -q -p backend || exit 1
+"$PROJECT_ROOT/target/debug/backend" &
 
 echo '🟡 - Waiting for backend to be ready...'
-$PROJECT_ROOT/apps/integration-test/src/scripts/wait-for-it.sh localhost:3001 -- echo "backend has started"
+"$SCRIPT_DIR/wait-for-it.sh" localhost:$PORT -t 60 -- echo "backend has started"
 
 echo "Run integration test"
-cd $PROJECT_ROOT/apps/integration-test && vitest --run
+cd "$PROJECT_ROOT" && BACKEND_URL="http://localhost:$PORT" cargo test -p integration-test

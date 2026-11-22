@@ -1,0 +1,11 @@
+{
+  "name": "@repo/queue",
+  "version": "1.0.0",
+  "private": true,
+  "description": "",
+  "scripts": {
+    "check-types": "cargo check -p queue",
+    "lint": "cargo clippy -p queue -- -D warnings",
+    "test": "cargo test -p queue"
+  }
+}

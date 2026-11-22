@@ -1,0 +1,11 @@
+{
+  "name": "@repo/common-rs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "",
+  "scripts": {
+    "check-types": "cargo check -p common",
+    "lint": "cargo clippy -p common -- -D warnings",
+    "test": "cargo test -p common"
+  }
+}

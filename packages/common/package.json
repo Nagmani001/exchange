@@ -1,18 +1,10 @@
 {
   "name": "@repo/common",
   "version": "1.0.0",
+  "private": true,
   "description": "",
   "type": "module",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "dependencies": {
-    "@types/redis": "^4.0.11",
-    "redis": "^5.12.1",
     "zod": "4.3.5"
   },
   "devDependencies": {
@@ -20,11 +12,7 @@
   },
   "exports": {
     "./zodTypes": "./src/zodTypes.ts",
-    "./engineMessages": "./src/engineMessages.ts",
-    "./dbMessages": "./src/dbMessages.ts",
-    "./wsMessages": "./src/wsMessages.ts",
     "./consts": "./src/consts.ts",
-    "./assets": "./src/assets.ts",
-    "./orderbook": "./src/orderbook.ts"
+    "./assets": "./src/assets.ts"
   }
 }

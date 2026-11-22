@@ -5,12 +5,38 @@ on:
   push:
     branches: [main,master]
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Unit tests
+        run: cargo test --workspace --exclude integration-test --locked
+
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the code 
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup PNPM  
         uses: pnpm/action-setup@v2
@@ -23,11 +49,14 @@ jobs:
           node-version: '24.11.0'
           cache: 'pnpm'
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Generate Prisma client 
-        run: cd packages/database && npx prisma generate 
 
       - name: Build the project 
         run: pnpm run build 
@@ -36,22 +65,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the code 
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
-      - name: Setup PNPM  
-        uses: pnpm/action-setup@v2
-        with: 
-          version: 9.0.0
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Setup Node JS 
-        uses: actions/setup-node@v4
-        with: 
-          node-version: '24.11.0'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
 
       - name: Run integration tests
-        run: cd apps/integration-test &&  pnpm run test:ci
-
+        run: bash apps/integration-test/src/scripts/run-integration-ci.sh

@@ -1,17 +1,21 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
+  "globalPassThroughEnv": ["CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN", "CARGO_TARGET_DIR", "RUSTFLAGS", "RUST_LOG"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "env": ["DATABASE_URL", "PORT", "FRONTEND_URL_DEPLOYED", "SMTP_*","RESEND_API_KEY"],
+      "env": ["DATABASE_URL", "PORT", "FRONTEND_URL_DEPLOYED", "SMTP_*", "RESEND_API_KEY", "NEXT_PUBLIC_*"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "lint": {
       "dependsOn": ["^lint"]
     },
     "check-types": {
+      "dependsOn": ["^check-types"]
+    },
+    "test": {
       "dependsOn": ["^check-types"]
     },
     "dev": {

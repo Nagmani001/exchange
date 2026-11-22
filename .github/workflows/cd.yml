@@ -28,25 +28,40 @@ jobs:
             backend:
               - 'apps/backend/**'
               - 'packages/database/**'
-              - 'packages/common/**'
+              - 'packages/common-rs/**'
+              - 'packages/queue/**'
               - 'packages/email/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
               - 'docker/backend/**'
             engine:
               - 'apps/engine/**'
               - 'packages/database/**'
-              - 'packages/common/**'
+              - 'packages/common-rs/**'
+              - 'packages/queue/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
               - 'docker/engine/**'
             db-processor:
               - 'apps/db-processor/**'
-              - 'packages/common/**'
+              - 'packages/common-rs/**'
               - 'packages/database/**'
+              - 'packages/queue/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
               - 'docker/db-processor/**'
             websocket:
               - 'apps/websocket/**'
-              - 'packages/common/**'
+              - 'packages/common-rs/**'
+              - 'packages/queue/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
               - 'docker/websocket/**'
             market-maker:
               - 'apps/market-maker/**'
+              - 'packages/common-rs/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
               - 'docker/market-maker/**'
             web:
               - 'apps/web/**'
@@ -258,39 +273,11 @@ jobs:
           passphrase: ${{ secrets.SSH_PASSPHRASE }}
           script: |
             set -euo pipefail
+            cd /home/${{ secrets.SSH_USERNAME }}/exchange
 
-            # Load nvm if present, install Node 24 + pnpm if missing
-            export NVM_DIR="$HOME/.nvm"
-            if [ ! -s "$NVM_DIR/nvm.sh" ]; then
-              curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
-            fi
-            . "$NVM_DIR/nvm.sh"
-            nvm install 24
-            nvm use 24
-            corepack enable
-            corepack prepare pnpm@latest --activate
-
-            # Clone or update repo on VM
-            REPO_DIR="$HOME/exchange-src"
-            if [ ! -d "$REPO_DIR/.git" ]; then
-              git clone https://github.com/${{ github.repository }}.git "$REPO_DIR"
-            fi
-            cd "$REPO_DIR"
-            git fetch origin
-            git checkout ${{ github.sha }}
-
-            # Install workspace dependencies
-            pnpm install --frozen-lockfile
-
-            # Prisma generate + migrate (DATABASE_URL from packages/database/.env)
-            pnpm --filter @repo/database exec prisma generate
-            pnpm --filter @repo/database exec prisma migrate deploy
-
-            # Seed Postgres markets (uses packages/database/.env)
-            pnpm --filter @repo/database run seed
-
-            # Seed TimescaleDB schema (uses apps/db-processor/.env)
-            pnpm --filter db-processor run seed
+            docker compose -f docker-compose-deploy.yml run --rm --no-deps backend /app/migrate
+            docker compose -f docker-compose-deploy.yml run --rm --no-deps backend /app/seed
+            docker compose -f docker-compose-deploy.yml run --rm --no-deps db-processor /app/seed-timescale
 
   verify:
     needs: migrate

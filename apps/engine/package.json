@@ -1,26 +1,19 @@
 {
   "name": "engine",
   "version": "1.0.0",
-  "type": "module",
+  "private": true,
   "description": "",
-  "main": "dist/index.js",
   "scripts": {
-    "dev": "tsx --env-file=.env ./src/index.ts",
-    "build": "node build.mjs",
-    "start": "node --env-file=.env dist/index.js"
+    "dev": "cargo run -p engine",
+    "build": "cargo build --release -p engine",
+    "start": "../../target/release/engine",
+    "check-types": "cargo check -p engine",
+    "lint": "cargo clippy -p engine -- -D warnings",
+    "test": "cargo test -p engine"
   },
-  "devDependencies": {
-    "@repo/typescript-config": "workspace:*",
-    "@repo/common": "workspace:*",
-    "esbuild": "^0.24.0",
-    "tsx": "^4.21.0"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "dependencies": {
+    "@repo/common-rs": "workspace:*",
     "@repo/database": "workspace:*",
-    "@types/redis": "^4.0.11",
-    "redis": "^5.12.1"
+    "@repo/queue": "workspace:*"
   }
 }

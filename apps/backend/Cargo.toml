@@ -1,0 +1,33 @@
+[package]
+name = "backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+actix-cors.workspace = true
+actix-web.workspace = true
+anyhow.workspace = true
+base64.workspace = true
+chrono.workspace = true
+common.workspace = true
+database.workspace = true
+email.workspace = true
+hex.workspace = true
+hmac.workspace = true
+percent-encoding.workspace = true
+queue.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+scrypt.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+uuid.workspace = true

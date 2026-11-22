@@ -1,30 +1,21 @@
 {
   "name": "db-processor",
   "version": "1.0.0",
-  "type": "module",
+  "private": true,
   "description": "",
-  "main": "dist/index.js",
   "scripts": {
-    "dev": "tsx --env-file=.env ./src/index.ts",
-    "seed": "tsx --env-file=.env ./src/seedTimescale.ts",
-    "cron": "tsx --env-file=.env ./src/cron.ts",
-    "build": "node build.mjs",
-    "start": "node --env-file=.env dist/index.js"
-  },
-  "devDependencies": {
-    "@repo/typescript-config": "workspace:*",
-    "esbuild": "^0.24.0",
-    "tsx": "^4.21.0"
+    "dev": "cargo run -p db-processor --bin db-processor",
+    "seed": "cargo run -p db-processor --bin seed-timescale",
+    "cron": "cargo run -p db-processor --bin cron",
+    "build": "cargo build --release -p db-processor",
+    "start": "../../target/release/db-processor",
+    "check-types": "cargo check -p db-processor",
+    "lint": "cargo clippy -p db-processor -- -D warnings",
+    "test": "cargo test -p db-processor"
   },
   "dependencies": {
-    "@repo/common": "workspace:*",
+    "@repo/common-rs": "workspace:*",
     "@repo/database": "workspace:*",
-    "@types/pg": "^8.16.0",
-    "@types/redis": "^4.0.11",
-    "pg": "^8.18.0",
-    "redis": "^5.12.1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC"
+    "@repo/queue": "workspace:*"
+  }
 }

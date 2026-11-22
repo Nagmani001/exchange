@@ -6,8 +6,11 @@
     "dev": "turbo run dev",
     "dev:backend": "turbo run dev --filter=backend --filter=engine --filter=db-processor --filter=market-maker --filter=websocket",
     "lint": "turbo run lint",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+    "test": "turbo run test --filter=!integration-test",
+    "format": "prettier --write \"**/*.{ts,tsx,md}\" && cargo fmt --all",
     "check-types": "turbo run check-types",
+    "db:migrate": "pnpm --filter @repo/database run migrate",
+    "db:seed": "pnpm --filter @repo/database run seed && pnpm --filter db-processor run seed",
     "prepare": "husky"
   },
   "devDependencies": {

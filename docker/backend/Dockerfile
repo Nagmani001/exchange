@@ -1,37 +1,17 @@
-ARG NODE_VERSION=24.13.1
-FROM node:${NODE_VERSION}-slim AS base
+ARG RUST_VERSION=1
 
-ENV PNPM_HOME="/pnpm"
-ENV PATH="/pnpm/bin:$PNPM_HOME:$PATH"
-RUN corepack enable
-
-FROM base AS prepare
+FROM rust:${RUST_VERSION}-slim-bookworm AS builder
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
-RUN corepack prepare $(node -p "require('./package.json').packageManager") --activate
-RUN pnpm add -g turbo
 COPY . .
-RUN turbo prune backend --docker
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,target=/app/target \
+    cargo build --release --locked -p backend -p database --bins \
+ && mkdir -p /out \
+ && for bin in backend migrate seed; do cp "target/release/$bin" /out/; done
 
-FROM base AS builder
+FROM gcr.io/distroless/cc-debian12:nonroot AS runner
 WORKDIR /app
-COPY --from=prepare /app/out/json/ .
-RUN pnpm install --frozen-lockfile
-COPY --from=prepare /app/out/full/ .
-RUN cd packages/database && pnpm dlx prisma generate
-RUN pnpm --filter backend build
-RUN pnpm deploy --filter=backend --prod /prod/backend
-
-FROM node:${NODE_VERSION}-alpine AS runner
-WORKDIR /app
-
-RUN addgroup --system --gid 1001 expressjs \
- && adduser --system --uid 1001 expressjs
-USER expressjs
-
-COPY --from=builder --chown=expressjs:expressjs /prod/backend/node_modules ./node_modules
-COPY --from=builder --chown=expressjs:expressjs /app/apps/backend/dist ./dist
-COPY --from=builder --chown=expressjs:expressjs /app/apps/backend/package.json ./package.json
-
+COPY --from=builder /out/ /app/
 EXPOSE 3001
-CMD ["node", "dist/index.js"]
+CMD ["/app/backend"]

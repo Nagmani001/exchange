@@ -1,32 +1,17 @@
-ARG NODE_VERSION=24.13.1
-FROM node:${NODE_VERSION}-slim AS base
+ARG RUST_VERSION=1
 
-ENV PNPM_HOME="/pnpm"
-ENV PATH="/pnpm/bin:$PNPM_HOME:$PATH"
-RUN corepack enable
-
-FROM base AS prepare
+FROM rust:${RUST_VERSION}-slim-bookworm AS builder
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
-RUN corepack prepare $(node -p "require('./package.json').packageManager") --activate
-RUN pnpm add -g turbo
 COPY . .
-RUN turbo prune websocket --docker
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,target=/app/target \
+    cargo build --release --locked -p websocket --bins \
+ && mkdir -p /out \
+ && for bin in websocket; do cp "target/release/$bin" /out/; done
 
-FROM base AS builder
+FROM gcr.io/distroless/cc-debian12:nonroot AS runner
 WORKDIR /app
-COPY --from=prepare /app/out/json/ .
-RUN pnpm install --frozen-lockfile
-COPY --from=prepare /app/out/full/ .
-RUN pnpm --filter websocket build
-RUN pnpm deploy --filter=websocket --prod /prod/websocket
-
-FROM node:${NODE_VERSION}-alpine AS runner
-WORKDIR /app
-
-COPY --from=builder /prod/websocket/node_modules ./node_modules
-COPY --from=builder /app/apps/websocket/dist ./dist
-COPY --from=builder /app/apps/websocket/package.json ./package.json
-
+COPY --from=builder /out/ /app/
 EXPOSE 3002
-CMD ["node", "dist/index.js"]
+CMD ["/app/websocket"]

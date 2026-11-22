@@ -2,43 +2,38 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+COMPOSE_FILE="$PROJECT_ROOT/docker/compose-files/docker-compose-integration-test.yml"
 
+set -a
 source "$PROJECT_ROOT/apps/backend/.env"
-PORT="$PORT"
+set +a
+PORT="${PORT:-3001}"
 
 function stop_services() {
   echo "🔴 - Stopping backend..."
-  kill $(lsof -t -i:$PORT)
+  kill $(lsof -t -i:$PORT) 2>/dev/null
 
   echo "🔴 - Taking down auxiliary services..."
-  docker compose -f "$PROJECT_ROOT/docker/compose-files/docker-compose-integration-test.yml" down
+  docker compose -f "$COMPOSE_FILE" down
 }
 
 trap stop_services EXIT INT TERM
 
-source "$PROJECT_ROOT/packages/database/.env"
-DATABASE_URL="$DATABASE_URL"
-
 echo "Starting auxilary services"
-docker compose -f "$PROJECT_ROOT/docker/compose-files/docker-compose-integration-test.yml" up -d --wait
+docker compose -f "$COMPOSE_FILE" up -d --wait
 
 echo '🟡 - Waiting for database to be ready...'
-$PROJECT_ROOT/apps/integration-test/src/scripts/wait-for-it.sh localhost:5432 -- echo "database has started"
+"$SCRIPT_DIR/wait-for-it.sh" localhost:5432 -- echo "database has started"
 
-echo "Applying migration"
-cd $PROJECT_ROOT/packages/database && pnpm dlx prisma migrate dev --name init --schema "$PROJECT_ROOT/packages/database/prisma/schema.prisma"
+echo "Applying migrations"
+cd "$PROJECT_ROOT" && cargo run -q -p database --bin migrate || exit 1
 
-echo "Generate Client"
-cd $PROJECT_ROOT/packages/database && pnpm dlx prisma generate --schema "$PROJECT_ROOT/packages/database/prisma/schema.prisma"
-
-echo '🟡 - Starting backend server...'
-cd $PROJECT_ROOT/apps/backend && pnpm run dev &
-BACKEND_PID=$!
-
-echo "backend pid $BACKEND_PID"
+echo '🟡 - Building and starting backend server...'
+cd "$PROJECT_ROOT" && cargo build -q -p backend || exit 1
+cd "$PROJECT_ROOT/apps/backend" && "$PROJECT_ROOT/target/debug/backend" &
 
 echo '🟡 - Waiting for backend to be ready...'
-$PROJECT_ROOT/apps/integration-test/src/scripts/wait-for-it.sh localhost:3001 -- echo "backend has started"
+"$SCRIPT_DIR/wait-for-it.sh" localhost:$PORT -t 60 -- echo "backend has started"
 
 echo "Run integration test"
-cd $PROJECT_ROOT/apps/integration-test && vitest --run
+cd "$PROJECT_ROOT" && BACKEND_URL="http://localhost:$PORT" cargo test -p integration-test

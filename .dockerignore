@@ -16,6 +16,8 @@
   **/.turbo
   **/coverage
   **/*.tsbuildinfo
+  target
+  **/snapshot.json
 
   # Env and secrets
   **/.env

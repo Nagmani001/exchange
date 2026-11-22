@@ -1,32 +1,17 @@
-ARG NODE_VERSION=24.13.1
-FROM node:${NODE_VERSION}-slim AS base
+ARG RUST_VERSION=1
 
-ENV PNPM_HOME="/pnpm"
-ENV PATH="/pnpm/bin:$PNPM_HOME:$PATH"
-RUN corepack enable
-
-FROM base AS prepare
+FROM rust:${RUST_VERSION}-slim-bookworm AS builder
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
-RUN corepack prepare $(node -p "require('./package.json').packageManager") --activate
-RUN pnpm add -g turbo
 COPY . .
-RUN turbo prune engine --docker
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,target=/app/target \
+    cargo build --release --locked -p engine --bins \
+ && mkdir -p /out /out/data \
+ && for bin in engine; do cp "target/release/$bin" /out/; done
 
-FROM base AS builder
+FROM gcr.io/distroless/cc-debian12 AS runner
 WORKDIR /app
-COPY --from=prepare /app/out/json/ .
-RUN pnpm install --frozen-lockfile
-COPY --from=prepare /app/out/full/ .
-RUN cd packages/database && pnpm dlx prisma generate
-RUN pnpm --filter engine build
-RUN pnpm deploy --filter=engine --prod /prod/engine
-
-FROM node:${NODE_VERSION}-alpine AS runner
-WORKDIR /app
-
-COPY --from=builder /prod/engine/node_modules ./node_modules
-COPY --from=builder /app/apps/engine/dist ./dist
-COPY --from=builder /app/apps/engine/package.json ./package.json
-
-CMD ["node", "dist/index.js"]
+COPY --from=builder /out/ /app/
+ENV SNAPSHOT_DIR=/app/data
+CMD ["/app/engine"]
